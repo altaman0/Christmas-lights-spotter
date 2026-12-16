@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b1024">
+<title>Christmas lights spotter</title>
+<meta name="description" content="Mark houses with Christmas lights as you drive past. One tap saves your spot from the phone's GPS. Marks stay on this phone.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<style>
+:root{color-scheme:dark;--bg:#0b1024;--panel:#151c3a;--line:#2a3463;--ink:#f4f1e8;--soft:#b9bfdc;--gold:#ffc93c;--goldink:#2a1a00;--ice:#5fd8ff;--red:#ff5d5d;--green:#5ee38a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;padding-bottom:40px}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--ice);outline-offset:2px}
+.wrap{max-width:720px;margin:0 auto;padding:0 16px}
+header{padding:12px 0 4px}
+.bulbs{height:20px;width:100%;display:block}
+h1{font-size:28px;line-height:1.05;margin:8px 0 2px;font-weight:800}
+.status{color:var(--soft);font-size:15px;min-height:22px}
+#mark{display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;height:34vh;min-height:170px;max-height:300px;margin:10px 0;border:0;border-radius:28px;background:radial-gradient(circle at 50% 40%,#ffe28a,var(--gold) 55%,#e9a400);color:var(--goldink);font-weight:800;font-size:44px;line-height:1;box-shadow:0 0 0 6px #ffc93c33,0 12px 40px #ffc93c44;touch-action:manipulation}
+#mark small{font-size:17px;font-weight:600;margin-top:12px}
+#mark:active{transform:scale(.98)}
+#gpsline{font-size:15px;color:var(--soft);margin:-2px 0 10px;min-height:22px}
+.warn{color:var(--gold)!important}
+.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;background:var(--panel);padding:6px;border-radius:16px;margin:8px 0 12px}
+.tabs button{border:0;background:none;padding:12px 4px;border-radius:12px;font-weight:600;min-height:48px}
+.tabs button[aria-selected=true]{background:var(--line);color:var(--gold)}
+h2{font-size:20px;margin:18px 0 8px}
+.row{display:flex;gap:10px;align-items:center;background:var(--panel);border-radius:16px;padding:12px;margin:8px 0;border-left:6px solid var(--ice)}
+.row.mine{border-left-color:var(--gold)}
+.row.seen{opacity:.55}
+.row .txt{flex:1;cursor:pointer}
+.row b{display:block;font-weight:600}
+.row span{color:var(--soft);font-size:14px}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;min-width:56px;padding:0 14px;border-radius:12px;border:2px solid var(--line);background:#1d2650;text-decoration:none;color:var(--ink);font-weight:600;font-size:15px}
+.btn.on{background:var(--green);color:#062312;border-color:var(--green)}
+.btn.big{width:100%;min-height:60px;font-size:19px;background:var(--ice);color:#04222e;border-color:var(--ice);margin:6px 0}
+.btn.gold{background:var(--gold);color:var(--goldink);border-color:var(--gold)}
+.btn.danger{border-color:var(--red);color:var(--red);background:none}
+.btn.wide{width:100%;margin:6px 0}
+.empty{color:var(--soft);padding:10px 2px}
+#map{height:62vh;min-height:360px;border-radius:18px;background:#111}
+.leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.85) contrast(.9)}
+.leaflet-container{font:14px system-ui,sans-serif}
+.leaflet-popup-content-wrapper,.leaflet-popup-tip{background:#151c3a;color:var(--ink)}
+.leaflet-popup-content a{color:var(--ice)}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:14px;color:var(--soft);padding:8px 2px}
+.dot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+label.chk{display:flex;gap:10px;align-items:center;min-height:48px}
+label.chk input{width:24px;height:24px}
+ol{padding-left:22px;color:var(--soft);font-size:15px}
+.small{font-size:13px;color:var(--soft)}
+#sheet{display:none;background:#10173a;border:3px solid var(--gold);border-radius:20px;padding:16px;margin:0 0 12px}
+#sheet.open{display:block}
+#sTitle{font-size:22px;font-weight:800;margin:0}
+#sGps{color:var(--soft);font-size:15px;margin:4px 0 10px;min-height:22px}
+.field{display:block;margin:10px 0}
+.field span{display:block;font-size:14px;color:var(--soft);margin-bottom:4px}
+.field input{width:100%;font-size:18px;padding:12px;border-radius:12px;border:2px solid var(--line);background:#0b1024;min-height:52px}
+.stars{display:flex;gap:6px}
+.stars button{flex:1;min-height:52px;border-radius:12px;border:2px solid var(--line);background:#1d2650;font-size:26px;line-height:1;color:#5b6596}
+.stars button.lit{color:var(--gold);border-color:var(--gold)}
+.acts{display:flex;gap:10px;margin-top:14px}
+.acts .btn{flex:1;min-height:56px}
+#toast{background:var(--ink);color:#111;border-radius:14px;padding:10px 10px 10px 16px;display:none;gap:10px;align-items:center;justify-content:space-between;font-weight:600;margin:0 0 12px}
+#toast.show{display:flex}
+#toast button{border:0;background:var(--gold);color:var(--goldink);border-radius:10px;min-height:44px;padding:0 14px;font-weight:800}
+textarea{width:100%;min-height:140px;background:#0b1024;color:var(--ink);border:2px solid var(--line);border-radius:12px;padding:10px;font:14px/1.4 system-ui,sans-serif}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<svg class="bulbs" viewBox="0 0 400 22" preserveAspectRatio="none" aria-hidden="true"><path d="M0 4 Q50 14 100 4 T200 4 T300 4 T400 4" fill="none" stroke="#3a4680" stroke-width="2"/><circle cx="25" cy="13" r="5" fill="#ff5d5d"/><circle cx="75" cy="13" r="5" fill="#ffc93c"/><circle cx="125" cy="13" r="5" fill="#5ee38a"/><circle cx="175" cy="13" r="5" fill="#5fd8ff"/><circle cx="225" cy="13" r="5" fill="#ff5d5d"/><circle cx="275" cy="13" r="5" fill="#ffc93c"/><circle cx="325" cy="13" r="5" fill="#5ee38a"/><circle cx="375" cy="13" r="5" fill="#5fd8ff"/></svg>
+<h1>Lights spotter</h1>
+<div class="status" id="status"></div>
+</header>
+<button id="mark" type="button">Mark here<small>Tap as you pass a lit house</small></button>
+<div id="gpsline"></div>
+<div id="toast" role="status"><span id="toastMsg"></span><button id="toastBtn" type="button">Undo</button></div>
+<div id="sheet" role="dialog" aria-labelledby="sTitle">
+<p id="sTitle">Marked</p>
+<div id="sGps"></div>
+<div class="field"><span>Rating</span><div class="stars" id="sStars"></div></div>
+<label class="field"><span>Note (optional)</span><input id="sNote" autocomplete="off" placeholder="e.g. great inflatables" enterkeyhint="done"></label>
+<label class="field"><span>Street (optional)</span><input id="sAddr" autocomplete="off" placeholder="e.g. 14 Smith St" enterkeyhint="done"></label>
+<div class="acts"><button class="btn danger" id="sDel" type="button">Delete</button><button class="btn gold" id="sDone" type="button">Done</button></div>
+</div>
+<div class="tabs" role="tablist">
+<button role="tab" id="t-map" aria-selected="true">Map</button>
+<button role="tab" id="t-list" aria-selected="false">List</button>
+<button role="tab" id="t-route" aria-selected="false">Route</button>
+</div>
+<section id="v-map">
+<div id="map"></div>
+<div class="legend"><span><i class="dot" style="background:var(--ice)"></i>Known house</span><span><i class="dot" style="background:var(--gold)"></i>Your mark</span><span><i class="dot" style="background:#56608f"></i>Seen</span><span><i class="dot" style="background:#fff"></i>You</span></div>
+</section>
+<section id="v-list" hidden>
+<h2>Your marks</h2>
+<div id="mine"></div>
+<button class="btn wide" id="copy" type="button">Copy my marks</button>
+<textarea id="copyBox" hidden readonly aria-label="Your marks as text"></textarea>
+<p class="small">Your marks are kept on this phone only and are never uploaded. Clearing Chrome's site data deletes them, so copy them out to keep them.</p>
+<h2>Known houses</h2>
+<p class="small">From the public Christmas Lights Along the Murray 2026 map and Christmas Light Search. Yarrawonga unless marked Mulwala.</p>
+<div id="known"></div>
+</section>
+<section id="v-route" hidden>
+<h2>Drive the loop</h2>
+<label class="chk"><input type="checkbox" id="skipSeen" checked> Leave out houses ticked as seen</label>
+<label class="chk"><input type="checkbox" id="incKnown" checked> Include the known houses</label>
+<button class="btn big" id="plan" type="button">Plan route from here</button>
+<div id="routeOut"></div>
+</section>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script>
+{
+const K=[
+["k1","14 Cypress Way","Mulwala",-35.9714217,146.0206073,""],
+["k2","12 Hemphill Cl","Mulwala",-35.9797913,146.0139471,""],
+["k3","138 McMillan St","Mulwala",-35.9915661,145.999602,""],
+["k4","40 Tom St","Yarrawonga",-36.0138932,146.0019827,""],
+["k5","8 Dunlop St","Yarrawonga",-36.0199691,145.9999005,""],
+["k6","23 Thorn St","Yarrawonga",-36.0216647,146.0028499,""],
+["k7","26 Havenstock Dr","Yarrawonga",-36.0381029,145.9842266,""],
+["k8","2 Conifer Cl","Yarrawonga",-36.0250526,146.0056143,""],
+["k9","78 McLeod St","Yarrawonga",-36.0238157,146.0098446,""],
+["k10","21 Vineyard Cct","Yarrawonga",-36.0214267,146.0143327,""],
+["k11","Callistemon Ave","Yarrawonga",-36.0229056,146.0188478,""],
+["k12","32 Blackwood Cres","Yarrawonga",-36.0178033,146.0165243,""],
+["k13","Hollywood Cres","Yarrawonga",-36.0082245,146.023067,""],
+["k14","24 La Bamba Dr","Yarrawonga",-36.0081444,146.0243472,""],
+["k15","35 Rakali Dr","Yarrawonga",-36.006001,146.0291928,""],
+["k16","54 Jane Rd","Yarrawonga",-36.0069918,146.0295193,""],
+["k17","13 Poppy Ln","Yarrawonga",-36.0084743,146.0354264,""],
+["k18","31 Peter Thomson Cct","Yarrawonga",-36.0133325,146.0406351,""],
+["k19","81 Peter Thomson Cct","Yarrawonga",-36.0157013,146.0461158,""],
+["k20","102 Peter Thomson Cct","Yarrawonga",-36.0114865,146.0451774,""],
+["k21","8 Alexander St","Yarrawonga",-36.0074473,146.0483566,"Lit 7:30 to 11:30 PM"],
+["k22","22 Hogans Rd","Yarrawonga",-36.0073648,146.0496054,""],
+["k23","George Edward Dr","Yarrawonga",-36.0066148,146.0541637,""]
+].map(a=>({id:a[0],name:a[1],town:a[2],lat:a[3],lng:a[4],note:a[5]}));
+const $=s=>document.getElementById(s);
+const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const LS={get(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){toast("This phone wouldn't save that. Copy your marks to keep them.")}}};
+let marks=LS.get("ls_marks",{}),seen=LS.get("ls_seen",{});
+let pos=null,cur=null,tab="map",gpsErr=null;
+const persist=()=>{LS.set("ls_marks",marks);LS.set("ls_seen",seen)};
+const fmtT=t=>new Date(t).toLocaleTimeString("en-AU",{hour:"numeric",minute:"2-digit"});
+const fmtD=t=>new Date(t).toLocaleDateString("en-AU",{weekday:"short",day:"numeric",month:"short"});
+const live=()=>Object.entries(marks).map(([id,m])=>({id,...m})).sort((a,b)=>b.t-a.t);
+const hasLoc=m=>typeof m.lat==="number"&&typeof m.lng==="number";
+function dist(a,b){const R=6371e3,r=Math.PI/180,dl=(b.lat-a.lat)*r,dn=(b.lng-a.lng)*r,x=Math.sin(dl/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(x))}
+const fmtDist=m=>m<1000?Math.round(m/10)*10+" m":(m/1000).toFixed(1)+" km";
+const title=m=>m.addr||("Spot at "+fmtT(m.t));
+const gmaps=p=>"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(p.lat+","+p.lng);
+
+/* ---- location ---- */
+const errText=e=>e&&e.code===1?"Location is blocked for this site. In Chrome, tap the icon left of the web address, then Permissions, Location, Allow. Then reload.":e&&e.code===3?"No GPS fix yet. Keep the page open a few seconds and try again.":"Couldn't get your location. Check that location is on for your phone.";
+const fresh=()=>pos&&Date.now()-pos.at<15000;
+function gpsLine(){const g=$("gpsline");if(!("geolocation" in navigator)){g.innerHTML='<span class="warn">This browser has no location. Open the page in Chrome.</span>';return}if(gpsErr){g.innerHTML='<span class="warn">'+esc(errText(gpsErr))+'</span>';return}g.textContent=pos?(fresh()?"GPS ready, within about "+pos.acc+" m.":"Waiting for GPS…"):"Tap Mark here, then allow location when Chrome asks."}
+let watchId=null;
+function startWatch(){if(watchId!==null||!("geolocation" in navigator))return;watchId=navigator.geolocation.watchPosition(p=>{gpsErr=null;pos={lat:p.coords.latitude,lng:p.coords.longitude,acc:Math.round(p.coords.accuracy||0),at:Date.now()};gpsLine();youDot()},e=>{gpsErr=e;gpsLine();if(e.code===1){navigator.geolocation.clearWatch(watchId);watchId=null}},{enableHighAccuracy:true,maximumAge:5000,timeout:20000})}
+function getFix(cb){if(fresh()&&pos.acc<=60)return cb(pos);if(!("geolocation" in navigator))return cb(null);navigator.geolocation.getCurrentPosition(p=>{gpsErr=null;pos={lat:p.coords.latitude,lng:p.coords.longitude,acc:Math.round(p.coords.accuracy||0),at:Date.now()};gpsLine();youDot();cb(pos)},e=>{gpsErr=e;gpsLine();cb(fresh()?pos:null)},{enableHighAccuracy:true,maximumAge:5000,timeout:12000})}
+document.addEventListener("visibilitychange",()=>{if(document.hidden&&watchId!==null){navigator.geolocation.clearWatch(watchId);watchId=null}else if(!document.hidden&&LS.get("ls_asked",false))startWatch()});
+if(LS.get("ls_asked",false))startWatch();
+
+/* ---- mark + sheet ---- */
+$("mark").onclick=()=>{commit();LS.set("ls_asked",true);startWatch();const id="m"+Date.now();const m={t:Date.now(),note:"",addr:"",stars:0};if(fresh()&&pos.acc<=60)Object.assign(m,{lat:pos.lat,lng:pos.lng,acc:pos.acc});marks[id]=m;persist();render();openSheet(id,true);flash(m.t);
+  if(!hasLoc(m))getFix(p=>{const mm=marks[id];if(!mm)return;if(p){Object.assign(mm,{lat:p.lat,lng:p.lng,acc:p.acc});persist();render();if(cur===id)$("sGps").textContent="Location saved, within about "+p.acc+" m."}else if(cur===id){$("sGps").innerHTML='<span class="warn">Saved the time but not the place. '+esc(errText(gpsErr))+' You can type the street below.</span>'}});
+  else $("sGps").textContent="Location saved, within about "+m.acc+" m."};
+let fl=null;function flash(t){const s=$("mark").querySelector("small");s.textContent="Saved at "+fmtT(t)+" ✓";clearTimeout(fl);fl=setTimeout(()=>{s.textContent="Tap as you pass a lit house"},4000)}
+function openSheet(id,isNew){cur=id;const m=marks[id];$("sTitle").textContent=(isNew?"Marked at ":"Mark from ")+fmtT(m.t)+(isNew?"":", "+fmtD(m.t));$("sGps").textContent=hasLoc(m)?"Location saved, within about "+(m.acc||"?")+" m.":isNew?"Getting your location…":"No location was saved for this one.";$("sNote").value=m.note||"";$("sAddr").value=m.addr||"";stars(m.stars||0);$("sheet").classList.add("open");try{$("sheet").scrollIntoView({block:"nearest"})}catch(e){}}
+let deb=null;
+function edit(p){if(!cur||!marks[cur])return;Object.assign(marks[cur],p);clearTimeout(deb);deb=setTimeout(commit,500)}
+function commit(){clearTimeout(deb);persist();render()}
+$("sNote").oninput=e=>edit({note:e.target.value.slice(0,140)});
+$("sAddr").oninput=e=>edit({addr:e.target.value.slice(0,80)});
+for(const i of [$("sNote"),$("sAddr")])i.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();i.blur();commit()}};
+function stars(n){$("sStars").innerHTML=[1,2,3,4,5].map(i=>`<button type="button" data-s="${i}" class="${i<=n?"lit":""}" aria-label="${i} star${i>1?"s":""}">★</button>`).join("")}
+$("sStars").onclick=e=>{const b=e.target.closest("button");if(!b||!cur)return;let s=+b.dataset.s;if(marks[cur].stars===s)s=0;stars(s);edit({stars:s});commit()};
+$("sDone").onclick=()=>{commit();cur=null;$("sheet").classList.remove("open")};
+$("sDel").onclick=()=>{const id=cur;cur=null;$("sheet").classList.remove("open");del(id)};
+function del(id){const old=marks[id];delete marks[id];persist();render();toast("Mark deleted.",()=>{marks[id]=old;persist();render()})}
+let tt=null;function toast(msg,undo){$("toastMsg").textContent=msg;$("toastBtn").hidden=!undo;$("toastBtn").onclick=()=>{undo&&undo();$("toast").classList.remove("show")};$("toast").classList.add("show");clearTimeout(tt);tt=setTimeout(()=>$("toast").classList.remove("show"),6000)}
+
+/* ---- copy ---- */
+function marksText(){const ms=live().slice().reverse();if(!ms.length)return "";return "Christmas lights marks:\n"+ms.map((m,i)=>`${i+1}. ${fmtD(m.t)} ${fmtT(m.t)}${m.stars?" "+"★".repeat(m.stars):""}${m.addr?", "+m.addr:""}${m.note?", "+m.note:""}${hasLoc(m)?" — "+m.lat.toFixed(6)+","+m.lng.toFixed(6)+" ("+gmaps(m)+")":" — no location"}`).join("\n")}
+$("copy").onclick=async()=>{const t=marksText();if(!t){toast("No marks to copy yet.");return}try{await navigator.clipboard.writeText(t);toast("Copied. Paste it into your chat with Claude.")}catch(e){const b=$("copyBox");b.hidden=false;b.value=t;b.focus();b.select();toast("Select all in the box below and copy it.")}};
+
+/* ---- list ---- */
+function render(){const ms=live();const n=ms.length;$("status").textContent=(n?n+(n===1?" mark":" marks"):"No marks yet")+" on this phone.";
+  $("mine").innerHTML=n?ms.map(m=>{const bits=[fmtD(m.t)+" "+fmtT(m.t)];if(m.stars)bits.push("★".repeat(m.stars));if(m.note)bits.push(m.note);if(pos&&hasLoc(m))bits.push(fmtDist(dist(pos,m))+" away");if(!hasLoc(m))bits.push("no location");return `<div class="row mine"><div class="txt" data-edit="${esc(m.id)}"><b>${esc(title(m))}</b><span>${esc(bits.join(" · "))}</span></div>${hasLoc(m)?`<a class="btn" href="${esc(gmaps(m))}" target="_blank" rel="noopener">Map</a>`:""}</div>`}).join(""):'<p class="empty">Tap Mark here when you pass a house worth coming back to.</p>';
+  $("known").innerHTML=K.map(k=>{const s=seen[k.id];const bits=[k.town];if(k.note)bits.push(k.note);if(pos)bits.push(fmtDist(dist(pos,k))+" away");return `<div class="row${s?" seen":""}"><div class="txt"><b>${esc(k.name)}</b><span>${esc(bits.join(" · "))}</span></div><button type="button" class="btn${s?" on":""}" data-seen="${k.id}">${s?"Seen ✓":"Seen"}</button><a class="btn" href="${esc(gmaps(k))}" target="_blank" rel="noopener">Map</a></div>`}).join("");
+  drawMarkers()}
+document.addEventListener("click",e=>{const ed=e.target.closest("[data-edit]");if(ed&&marks[ed.dataset.edit]){openSheet(ed.dataset.edit,false);return}const sb=e.target.closest("[data-seen]");if(sb){const id=sb.dataset.seen;if(seen[id])delete seen[id];else seen[id]=1;persist();render();if(map)map.closePopup()}});
+
+/* ---- map ---- */
+let map=null,layer=null,you=null;
+if(window.L){map=L.map("map",{zoomControl:true}).setView([-36.008,146.02],14);L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(map);layer=L.layerGroup().addTo(map)}
+else{$("map").innerHTML='<p class="empty" style="padding:16px">The map needs a connection to load. The list and Mark here still work.</p>'}
+function drawMarkers(){if(!layer)return;layer.clearLayers();
+  for(const k of K){const s=seen[k.id];L.circleMarker([k.lat,k.lng],{radius:9,color:"#0b1024",weight:2,fillColor:s?"#56608f":"#5fd8ff",fillOpacity:1}).bindPopup(`<b>${esc(k.name)}</b><br>${esc(k.town+(k.note?" · "+k.note:""))}<br><button type="button" class="btn${s?" on":""}" data-seen="${k.id}">${s?"Seen ✓":"Seen"}</button> <a href="${esc(gmaps(k))}" target="_blank" rel="noopener">Google Maps</a>`).addTo(layer)}
+  for(const m of live().filter(hasLoc))L.circleMarker([m.lat,m.lng],{radius:11,color:"#0b1024",weight:2,fillColor:"#ffc93c",fillOpacity:1}).bindPopup(`<b>${esc(title(m))}</b><br>${esc(fmtD(m.t)+" "+fmtT(m.t)+(m.stars?" "+"★".repeat(m.stars):"")+(m.note?" · "+m.note:""))}<br><button type="button" class="btn" data-edit="${esc(m.id)}">Edit</button> <a href="${esc(gmaps(m))}" target="_blank" rel="noopener">Google Maps</a>`).addTo(layer)}
+let followed=false;
+function youDot(){if(!map||!pos)return;if(!you)you=L.circleMarker([pos.lat,pos.lng],{radius:8,color:"#5fd8ff",weight:4,fillColor:"#fff",fillOpacity:1}).addTo(map);else you.setLatLng([pos.lat,pos.lng]);if(!followed){followed=true;map.setView([pos.lat,pos.lng],16)}}
+
+/* ---- tabs ---- */
+for(const t of ["map","list","route"])$("t-"+t).onclick=()=>{tab=t;for(const u of ["map","list","route"]){$("t-"+u).setAttribute("aria-selected",u===t);$("v-"+u).hidden=u!==t}if(t==="map"&&map)setTimeout(()=>map.invalidateSize(),50)};
+
+/* ---- route ---- */
+const BR={lat:-35.9985,lng:146.0035};const side=p=>p.town?p.town==="Mulwala":p.lat>-35.999;
+function rd(a,b){return side(a)===side(b)?dist(a,b):dist(a,BR)+dist(BR,b)}
+function order(stops,start){const left=stops.slice(),out=[];let p=start||left.reduce((x,y)=>y.lat>x.lat?y:x,left[0]);if(!start){out.push(p);left.splice(left.indexOf(p),1)}while(left.length){let bi=0,bd=Infinity;left.forEach((q,i)=>{const d=rd(p,q);if(d<bd){bd=d;bi=i}});p=left.splice(bi,1)[0];out.push(p)}
+  const D=(i,j)=>rd(out[i],out[j]);let better=true,g=0;while(better&&g++<60){better=false;for(let i=0;i<out.length-2;i++)for(let j=i+2;j<out.length;j++){const before=(i===0?(start?rd(start,out[0]):0):D(i-1,i))+(j+1<out.length?D(j,j+1):0);const after=(i===0?(start?rd(start,out[j]):0):D(i-1,j))+(j+1<out.length?D(i,j+1):0);if(after+1<before){out.splice(i,j-i+1,...out.slice(i,j+1).reverse());better=true}}}
+  return out}
+function dirUrl(origin,stops){let u="https://www.google.com/maps/dir/?api=1&travelmode=driving&destination="+encodeURIComponent(stops[stops.length-1].q);if(origin)u+="&origin="+encodeURIComponent(origin.q);const w=stops.slice(0,-1);if(w.length)u+="&waypoints="+w.map(s=>encodeURIComponent(s.q)).join("%7C");return u}
+$("plan").onclick=()=>{$("routeOut").innerHTML='<p class="small">Working out the loop…</p>';LS.set("ls_asked",true);startWatch();getFix(p=>build(p))};
+function build(start){const skip=$("skipSeen").checked,inc=$("incKnown").checked,geo=[];
+  if(inc)for(const k of K)if(!(skip&&seen[k.id]))geo.push({name:k.name+(k.town==="Mulwala"?", Mulwala":""),town:k.town,lat:k.lat,lng:k.lng,q:k.lat+","+k.lng});
+  for(const m of live())if(hasLoc(m))geo.push({name:title(m),lat:m.lat,lng:m.lng,q:m.lat+","+m.lng,mine:1});
+  if(!geo.length){$("routeOut").innerHTML='<p class="empty">Nothing to visit yet. Mark a house or untick "leave out seen".</p>';return}
+  const seq=order(geo,start);const legs=[];for(let i=0;i<seq.length;i+=10)legs.push(seq.slice(i,i+10));
+  let km=start?rd(start,seq[0]):0;for(let i=1;i<seq.length;i++)km+=rd(seq[i-1],seq[i]);
+  $("routeOut").innerHTML=`<p class="small">${seq.length} stops, about ${(km/1000).toFixed(1)} km. ${start?"Starts from where you are.":"Your location isn't available, so it starts at the most northern stop."} Google Maps takes 10 stops per link, so open the next leg when you finish one.</p>`+legs.map((l,i)=>`<a class="btn big${i?"":" gold"}" href="${esc(dirUrl(i?legs[i-1][legs[i-1].length-1]:null,l))}" target="_blank" rel="noopener">Leg ${i+1} of ${legs.length}: ${l.length} stops</a>`).join("")+`<ol>`+seq.map(s=>`<li>${esc(s.name)}${s.mine?" (yours)":""}</li>`).join("")+`</ol>`}
+
+gpsLine();render();
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+}
+</script>
+</body>
+</html>
