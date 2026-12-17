@@ -141,6 +141,18 @@ ol li.mine::before{color:var(--goldink);background:var(--gold);border-color:tran
 #toast.show{display:flex;animation:rise .2s ease}
 #toast button{border:0;background:var(--gold);color:var(--goldink);border-radius:999px;min-height:42px;padding:0 16px;font-weight:800}
 textarea{width:100%;min-height:140px;background:rgba(7,11,31,.7);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:12px;font:14px/1.4 "Nunito",system-ui,sans-serif}
+.seg{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:8px 0}
+.seg button{min-height:50px;border-radius:14px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);font-weight:800;font-size:17px}
+.seg button[aria-pressed="true"]{background:linear-gradient(180deg,#ffe27a,var(--gold));color:var(--goldink);border-color:transparent}
+#follow{position:relative;margin:0 0 10px;padding:12px 14px;border-radius:20px;background:rgba(14,20,52,.92);border:1.5px solid rgba(255,207,74,.6);box-shadow:0 10px 30px rgba(0,0,0,.35)}
+#follow .nx{font-family:var(--disp);font-weight:600;font-size:21px;line-height:1.25;margin:2px 0 4px}
+#follow .meta{font-size:14px;color:var(--soft)}
+#follow .acts{margin-top:10px}
+#follow .acts .btn{min-height:48px;font-size:16px}
+.arw{color:#ffcf4a;font-size:16px;line-height:16px;text-shadow:0 0 3px #000,0 0 6px #000;display:block;width:16px;height:16px;text-align:center}
+.prow{display:flex;gap:10px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:10px 10px 10px 16px;margin:8px 0}
+.prow .txt{flex:1}.prow b{display:block;font-size:17px}.prow span{font-size:14px;color:var(--soft)}
+.prow.on{border-color:rgba(255,207,74,.7)}
 footer{text-align:center;color:#7d86b5;font-size:13px;margin:28px 0 0}
 </style>
 </head>
@@ -173,6 +185,7 @@ footer{text-align:center;color:#7d86b5;font-size:13px;margin:28px 0 0}
 <button role="tab" id="t-route" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M8.5 19H16a3.5 3.5 0 0 0 0-7H8a3.5 3.5 0 0 1 0-7h7.5"/></svg>Route</button>
 </div>
 <section id="v-map">
+<div id="follow" hidden></div>
 <div class="mapcard"><div id="map"></div></div>
 <div class="legend"><span><i class="bulb c0"></i><i class="bulb c1" style="margin-left:-4px"></i>Known house</span><span><i class="bulb m" style="animation:none;width:18px;height:18px"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4 6.1 20.5l1.2-6.5L2.5 9.4l6.6-.9z"/></svg></i>Your mark</span><span><i class="bulb s"></i>Seen</span><span><i class="me" style="width:12px;height:12px;border-width:3px;animation:none"></i>You</span></div>
 </section>
@@ -187,7 +200,13 @@ footer{text-align:center;color:#7d86b5;font-size:13px;margin:28px 0 0}
 <div id="known"></div>
 </section>
 <section id="v-route" hidden>
-<h2>Drive the loop</h2>
+<h2>Drive every street</h2>
+<p class="small">One drive that covers every street in Yarrawonga with as little doubling back as possible, keeping to one-way rules. The whole town is a long drive, so pick how many nights to split it over.</p>
+<div class="small" style="font-weight:800;margin-top:10px">Nights</div>
+<div class="seg" id="nParts"><button type="button" data-n="1">1</button><button type="button" data-n="2">2</button><button type="button" data-n="3">3</button><button type="button" data-n="4">4</button><button type="button" data-n="5">5</button></div>
+<button class="btn big gold" id="townPlan" type="button">Plan town route</button>
+<div id="townOut"></div>
+<h2>Visit the known houses</h2>
 <label class="chk"><input type="checkbox" id="skipSeen" checked> Leave out houses I've seen</label>
 <label class="chk"><input type="checkbox" id="incKnown" checked> Include the known houses</label>
 <button class="btn big" id="plan" type="button">Plan route from here</button>
@@ -197,6 +216,7 @@ footer{text-align:center;color:#7d86b5;font-size:13px;margin:28px 0 0}
 </div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script src="townroute.js"></script>
 <script>
 {
 const K=[
@@ -289,7 +309,7 @@ function drawMarkers(){if(!layer)return;layer.clearLayers();
   for(const [i,k] of K.entries()){const s=seen[k.id];L.marker([k.lat,k.lng],{icon:L.divIcon({className:"",html:`<i class="bulb ${s?"s":"c"+(i%5)}"></i>`,iconSize:[22,22],iconAnchor:[11,11],popupAnchor:[0,-10]})}).bindPopup(`<b>${esc(k.name)}</b><br>${esc(k.town+(k.note?" · "+k.note:""))}<br><button type="button" class="btn${s?" on":""}" data-seen="${k.id}">${s?"Seen ✓":"Seen"}</button> <a href="${esc(gmaps(k))}" target="_blank" rel="noopener">Google Maps</a>`).addTo(layer)}
   for(const m of live().filter(hasLoc))L.marker([m.lat,m.lng],{zIndexOffset:500,icon:L.divIcon({className:"",html:STAR,iconSize:[30,30],iconAnchor:[15,15],popupAnchor:[0,-14]})}).bindPopup(`<b>${esc(title(m))}</b><br>${esc(fmtD(m.t)+" "+fmtT(m.t)+(m.stars?" "+"★".repeat(m.stars):"")+(m.note?" · "+m.note:""))}<br><button type="button" class="btn" data-edit="${esc(m.id)}">Edit</button> <a href="${esc(gmaps(m))}" target="_blank" rel="noopener">Google Maps</a>`).addTo(layer)}
 let followed=false;
-function youDot(){if(!map||!pos)return;if(!you)you=L.marker([pos.lat,pos.lng],{zIndexOffset:1000,interactive:false,icon:L.divIcon({className:"",html:'<i class="me"></i>',iconSize:[18,18],iconAnchor:[9,9]})}).addTo(map);else you.setLatLng([pos.lat,pos.lng]);if(!followed){followed=true;map.setView([pos.lat,pos.lng],16)}}
+function youDot(){if(!map||!pos)return;if(!you)you=L.marker([pos.lat,pos.lng],{zIndexOffset:1000,interactive:false,icon:L.divIcon({className:"",html:'<i class="me"></i>',iconSize:[18,18],iconAnchor:[9,9]})}).addTo(map);else you.setLatLng([pos.lat,pos.lng]);if(townTick())return;if(!followed){followed=true;map.setView([pos.lat,pos.lng],16)}}
 
 /* ---- tabs ---- */
 for(const t of ["map","list","route"])$("t-"+t).onclick=()=>{tab=t;for(const u of ["map","list","route"]){$("t-"+u).setAttribute("aria-selected",u===t);$("v-"+u).hidden=u!==t}if(t==="map"&&map)setTimeout(()=>map.invalidateSize(),50)};
@@ -309,6 +329,71 @@ function build(start){const skip=$("skipSeen").checked,inc=$("incKnown").checked
   const seq=order(geo,start);const legs=[];for(let i=0;i<seq.length;i+=10)legs.push(seq.slice(i,i+10));
   let km=start?rd(start,seq[0]):0;for(let i=1;i<seq.length;i++)km+=rd(seq[i-1],seq[i]);
   $("routeOut").innerHTML=`<p class="small">${seq.length} stops, about ${(km/1000).toFixed(1)} km. ${start?"Starts from where you are.":"Your location isn't available, so it starts at the most northern stop."} Google Maps takes 10 stops per link, so open the next leg when you finish one.</p>`+legs.map((l,i)=>`<a class="btn big${i?"":" gold"}" href="${esc(dirUrl(i?legs[i-1][legs[i-1].length-1]:null,l))}" target="_blank" rel="noopener">Leg ${i+1} of ${legs.length}: ${l.length} stops</a>`).join("")+`<ol>`+seq.map(s=>`<li${s.mine?' class="mine"':""}>${esc(s.name)}${s.mine?" ★":""}</li>`).join("")+`</ol>`}
+
+/* ---- town route: every street ---- */
+const TBOX=[-36.046,145.968,-35.9985,146.062],TOWN={lat:-36.0130,lng:146.0044};
+const OVP=["https://overpass-api.de/api/interpreter","https://maps.mail.ru/osm/tools/overpass/api/interpreter","https://overpass.private.coffee/api/interpreter","https://overpass.kumi.systems/api/interpreter"];
+const OQ='[out:json][timeout:90];way["highway"~"^(trunk|primary|secondary|tertiary|unclassified|residential|living_street|trunk_link|primary_link|secondary_link|tertiary_link)$"]('+TBOX.join(",")+');out body;>;out skel qt;';
+let town=LS.get("ls_town",null),tprog=LS.get("ls_tprog",null),nParts=LS.get("ls_nparts",3),tLayer=null,tDone=null,tTodo=null,tArrows=null,tArrowAt=-1e9,tFollow=true,wake=null;
+const hrs=km=>{const m=Math.round(km/20*60);return m<60?m+" min":Math.floor(m/60)+" h"+(m%60?" "+m%60+" min":"")};
+function segBtns(){for(const b of document.querySelectorAll("#nParts button"))b.setAttribute("aria-pressed",String(+b.dataset.n===nParts))}
+document.querySelectorAll("#nParts button").forEach(b=>b.onclick=()=>{nParts=+b.dataset.n;LS.set("ls_nparts",nParts);segBtns()});
+async function getOsm(){const c=LS.get("ls_osm",null);if(c&&c.v===1&&c.box===TBOX.join(","))return {elements:c.e};
+  let last="";for(let round=0;round<2;round++)for(const u of OVP){try{$("townOut").innerHTML='<p class="small">Downloading Yarrawonga\'s streets from OpenStreetMap'+(round||u!==OVP[0]?" (trying another server)":"")+'…</p>';
+      const ac=new AbortController();const to=setTimeout(()=>ac.abort(),70000);const r=await fetch(u,{method:"POST",body:"data="+encodeURIComponent(OQ),headers:{"Content-Type":"application/x-www-form-urlencoded"},signal:ac.signal});clearTimeout(to);
+      if(!r.ok){last="server said "+r.status;continue}const j=await r.json();if(!j.elements||j.elements.length<200){last="too little data";continue}
+      const e=j.elements.map(x=>x.type==="node"?{type:"node",id:x.id,lat:+x.lat.toFixed(7),lon:+x.lon.toFixed(7)}:{type:"way",id:x.id,nodes:x.nodes,tags:x.tags&&{highway:x.tags.highway,name:x.tags.name,ref:x.tags.ref,oneway:x.tags.oneway,junction:x.tags.junction,access:x.tags.access,motor_vehicle:x.tags.motor_vehicle,vehicle:x.tags.vehicle,area:x.tags.area,surface:x.tags.surface,construction:x.tags.construction}});
+      LS.set("ls_osm",{v:1,box:TBOX.join(","),at:Date.now(),e});return {elements:e}}catch(err){last=err&&err.name==="AbortError"?"timed out":"no connection"}
+    await new Promise(r=>setTimeout(r,4000))}
+  throw new Error("Couldn't download the street map ("+last+"). The map servers get busy at night, so try again in a minute.")}
+$("townPlan").onclick=async()=>{const b=$("townPlan");b.disabled=true;startWatch();
+  try{const osm=await getOsm();$("townOut").innerHTML='<p class="small">Working out the route. This can take up to half a minute…</p>';await new Promise(r=>setTimeout(r,60));
+    const st=pos&&fresh()&&pos.lat>TBOX[0]&&pos.lat<TBOX[2]&&pos.lng>TBOX[1]&&pos.lng<TBOX[3]?pos:TOWN;
+    const r=TownRoute.plan(osm,TBOX,[st.lat,st.lng],nParts);
+    town={v:1,at:Date.now(),n:nParts,street:r.street,from:st===TOWN?"town":"here",parts:r.parts.map(p=>{const names=[],ix=new Map();const ni=p.pts.map(q=>{const k=q.n||"";if(!ix.has(k)){ix.set(k,names.length);names.push(k)}return ix.get(k)});
+      return {km:p.total/1000,names,ll:p.pts.map(q=>[+q.p[0].toFixed(6),+q.p[1].toFixed(6)]),d:p.pts.map(q=>Math.round(q.d)),ni}})};
+    LS.set("ls_town",town);tprog=null;LS.set("ls_tprog",null);townShow()}
+  catch(e){$("townOut").innerHTML='<p class="warn">'+esc(e.message||String(e))+'</p>'}finally{b.disabled=false}};
+function townShow(){if(!town){$("townOut").innerHTML="";return}const tot=town.parts.reduce((s,p)=>s+p.km,0);
+  $("townOut").innerHTML=`<p class="small">${(town.street/1000).toFixed(0)} km of streets. The full drive is about <b>${tot.toFixed(0)} km</b>, around ${hrs(tot)} at 20 km/h${town.parts.length>1?", split into "+town.parts.length+" parts":""}. ${town.from==="town"?"Part 1 starts near the Belmore St roundabout.":"Part 1 starts near where you were when you planned it."} Each part starts at its end nearest the town centre.</p>`+
+    town.parts.map((p,i)=>{const on=tprog&&tprog.part===i;const done=on?Math.round(100*p.d[tprog.idx]/p.d[p.d.length-1]):0;return `<div class="prow${on?" on":""}"><div class="txt"><b>Part ${i+1}${on&&done?" · "+done+"% done":""}</b><span>${p.km.toFixed(1)} km · about ${hrs(p.km)}</span></div><button type="button" class="btn gold" data-tpart="${i}">${on?"Carry on":"Follow"}</button></div>`}).join("")+
+    `<button class="btn wide" id="tGpx" type="button">Download as GPX file</button><p class="small">The GPX file opens in navigation apps that follow a track, like OsmAnd or Organic Maps.</p>`;
+  $("tGpx").onclick=()=>{const blob=new Blob([TownRoute.gpx({parts:town.parts.map(p=>({pts:p.ll.map(x=>({p:x}))}))})],{type:"application/gpx+xml"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="yarrawonga-every-street.gpx";document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)}}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-tpart]");if(!b)return;const i=+b.dataset.tpart;if(!tprog||tprog.part!==i){tprog={part:i,idx:0};LS.set("ls_tprog",tprog)}tprog.on=true;tFollow=true;startWatch();keepAwake(true);$("t-map").click();townDraw(true);townTick()});
+async function keepAwake(on){try{if(on&&"wakeLock" in navigator&&!wake){wake=await navigator.wakeLock.request("screen");wake.addEventListener("release",()=>{wake=null})}else if(!on&&wake){await wake.release();wake=null}}catch(e){}}
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&tprog&&tprog.on)keepAwake(true)});
+const brg=(a,b)=>{const r=Math.PI/180,y=Math.sin((b[1]-a[1])*r)*Math.cos(b[0]*r),x=Math.cos(a[0]*r)*Math.sin(b[0]*r)-Math.sin(a[0]*r)*Math.cos(b[0]*r)*Math.cos((b[1]-a[1])*r);return (Math.atan2(y,x)/r+360)%360};
+function townDraw(fit){if(!map||!town||!tprog)return;const P=town.parts[tprog.part];if(!tLayer){tLayer=L.layerGroup().addTo(map)}
+  if(!tDone){tDone=L.polyline([],{color:"#8a93c2",weight:5,opacity:.55,interactive:false}).addTo(tLayer);tTodo=L.polyline([],{color:"#ffcf4a",weight:6,opacity:.9,interactive:false}).addTo(tLayer);tArrows=L.layerGroup().addTo(tLayer)}
+  tDone.setLatLngs(P.ll.slice(0,tprog.idx+1));tTodo.setLatLngs(P.ll.slice(tprog.idx));
+  if(fit||Math.abs(P.d[tprog.idx]-tArrowAt)>100){tArrowAt=P.d[tprog.idx];tArrows.clearLayers();let next=P.d[tprog.idx]+40;
+    for(let i=tprog.idx;i<P.ll.length-1&&P.d[i]<P.d[tprog.idx]+3000;i++){if(P.d[i]>=next){next=P.d[i]+150;const b=brg(P.ll[i],P.ll[i+1]);L.marker(P.ll[i],{interactive:false,icon:L.divIcon({className:"",html:`<i class="arw" style="transform:rotate(${(b-90).toFixed(0)}deg)">➤</i>`,iconSize:[16,16],iconAnchor:[8,8]})}).addTo(tArrows)}}}
+  if(fit){if(pos&&fresh())map.setView([pos.lat,pos.lng],17);else map.setView(P.ll[tprog.idx],17)}}
+function townClear(){if(tLayer){tLayer.remove();tLayer=tDone=tTodo=tArrows=null}}
+function segDist(p,a,b){const k=Math.cos(p[0]*Math.PI/180)*111320,m=110540;const ax=(a[1]-p[1])*k,ay=(a[0]-p[0])*m,bx=(b[1]-p[1])*k,by=(b[0]-p[0])*m;const dx=bx-ax,dy=by-ay,l=dx*dx+dy*dy;let t=l?-(ax*dx+ay*dy)/l:0;t=Math.max(0,Math.min(1,t));return Math.hypot(ax+t*dx,ay+t*dy)}
+function turnWord(a){a=((a+540)%360)-180;const A=Math.abs(a);return A<25?"Keep going":A>150?"Turn around":a>0?(A<60?"Bear right":"Turn right"):(A<60?"Bear left":"Turn left")}
+function headAt(P,i,back){let j=i;if(back){while(j>0&&P.d[i]-P.d[j]<20)j--;return brg(P.ll[j],P.ll[i])}while(j<P.ll.length-1&&P.d[j]-P.d[i]<20)j++;return brg(P.ll[i],P.ll[j])}
+function nextMove(P,i){const now=P.names[P.ni[i]];for(let k=i+1;k<P.ll.length-1&&P.d[k]-P.d[i]<2500;k++){const turn=headAt(P,k,false)-headAt(P,k,true),A=Math.abs(((turn+540)%360)-180);
+    const nm=P.names[P.ni[k]];if(P.ni[k]!==P.ni[i]&&P.ni[k+1]===P.ni[k]){const tw=turnWord(turn);return {k,txt:(tw==="Turn around"?"Turn around, then take ":tw+" onto ")+(nm||"the unnamed road")}};if(A>150)return {k,txt:"Turn around"+(now?" and come back along "+now:"")}}return null}
+let offSince=0;
+function townTick(){if(!town||!tprog||!tprog.on)return false;const P=town.parts[tprog.part];if(!P){tprog=null;return false}
+  if(pos&&fresh()){const p=[pos.lat,pos.lng];let bj=-1,bd=Infinity;const lo=Math.max(0,tprog.idx-1),ds=[];
+    for(let j=lo;j<P.ll.length-1&&(j<=tprog.idx+3||P.d[j]-P.d[tprog.idx]<500);j++){const d=segDist(p,P.ll[j],P.ll[j+1]);ds.push(d);if(d<bd){bd=d}}
+    for(let q=0;q<ds.length;q++)if(ds[q]<=bd+8){bj=lo+q;break}
+    if(bj>=0&&bd<=Math.max(35,pos.acc||0)){offSince=0;if(bj+1>tprog.idx){tprog.idx=Math.min(bj+1,P.ll.length-1);LS.set("ls_tprog",{part:tprog.part,idx:tprog.idx})}}else if(!offSince)offSince=Date.now();
+    tprog.off=bj<0||bd>Math.max(35,pos.acc||0)?Math.round(bd):0;if(map&&tFollow)map.panTo(p,{animate:true})}
+  townDraw(false);
+  const left=(P.d[P.d.length-1]-P.d[tprog.idx])/1000,nm=nextMove(P,tprog.idx),now=P.names[P.ni[tprog.idx]];const end=tprog.idx>=P.ll.length-2;
+  $("follow").hidden=false;$("follow").innerHTML=end?`<div class="nx">Part ${tprog.part+1} done 🎉</div><div class="meta">That's every street in this part.</div><div class="acts"><button class="btn gold" id="tStop" type="button">Finish</button></div>`:
+    `<div class="meta">Part ${tprog.part+1} of ${town.parts.length} · ${left.toFixed(1)} km to go${now?" · on "+esc(now):""}</div><div class="nx">${nm?esc(nm.txt)+" in "+fmtDist(P.d[nm.k]-P.d[tprog.idx]):"Follow the gold line"}</div>`+
+    (tprog.off?`<div class="meta warn">You're about ${fmtDist(tprog.off||999)} off the gold line. Head back to it, or tap Skip to here if you've moved on.</div>`:"")+
+    `<div class="acts">${tprog.off?'<button class="btn" id="tSkip" type="button">Skip to here</button>':""}<button class="btn" id="tCentre" type="button">Centre</button><button class="btn danger" id="tStop" type="button">Stop</button></div>`;
+  const st=$("tStop");if(st)st.onclick=()=>{tprog.on=false;LS.set("ls_tprog",{part:tprog.part,idx:tprog.idx});$("follow").hidden=true;townClear();keepAwake(false);townShow()};
+  const ce=$("tCentre");if(ce)ce.onclick=()=>{tFollow=true;if(pos)map.setView([pos.lat,pos.lng],17)};
+  const sk=$("tSkip");if(sk)sk.onclick=()=>{if(!pos)return;const p=[pos.lat,pos.lng];let bj=-1,bd=Infinity;for(let j=tprog.idx;j<P.ll.length-1;j++){const d=segDist(p,P.ll[j],P.ll[j+1]);if(d<bd){bd=d;bj=j}}if(bj>=0&&bd<120){tprog.idx=bj+1;LS.set("ls_tprog",{part:tprog.part,idx:tprog.idx});tprog.off=0;townTick()}else toast("You're not near the rest of this part's route.")};
+  return true}
+if(map)map.on("dragstart",()=>{tFollow=false});
+segBtns();townShow();
 
 (function(){const sky=$("sky");if(!sky||!sky.appendChild)return;const g=["❄","❅","❆","•"];for(let i=0;i<22;i++){const f=document.createElement("i");f.textContent=g[i%4];f.style.left=(Math.random()*100)+"%";f.style.fontSize=(8+Math.random()*12)+"px";f.style.animationDuration=(9+Math.random()*12)+"s";f.style.animationDelay=(-Math.random()*20)+"s";f.style.setProperty("--dx",(Math.random()*60-30)+"px");sky.appendChild(f)}})();
 gpsLine();render();
